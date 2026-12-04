@@ -31,9 +31,10 @@ const TodoList = () => {
       if (!error && data) {
         // 把云端的 text/completed 转成你原本用的 thing/done
         setItems(data.map(row => ({
-          id: row.id,
-          thing: row.text,
-          done: row.completed
+          id:row.id,
+          thing:row.text,
+          done:row.completed,
+          important:row.important
         })));
       }
     };
@@ -70,12 +71,16 @@ const TodoList = () => {
   const handleAdd = async (thing) => {
     const { data, error } = await supabase
       .from('todos')
-      .insert([{ text: thing, completed: false }])
+      .insert([{ text: thing, completed: false,important:false }])
       .select();
 
     if (!error && data) {
       const newRow = data[0];
-      setItems([...items, { id: newRow.id, thing: newRow.text, done: newRow.completed }]);
+      setItems([...items, { 
+        id: newRow.id,
+        thing: newRow.text, 
+        done: newRow.completed,
+        important:newRow.import }]);
     }
   };
 
@@ -90,6 +95,17 @@ const TodoList = () => {
     if (!error) {
       setItems(items.map(t => (t.id === item.id ? { ...t, done: newDone } : t)));
     }
+  };
+
+  const handleImportant=async(item)=>{
+    const newImportant=!item.important;
+    const {error}=await supabase
+    .from('todos')
+    .update({important:newImportant})
+    .eq('id',item.id);  
+    if(!error){
+    setItems(items.map(t=>(t.id===item.id?{...t,important:newImportant}:t)));
+   }
   };
 
   // 5. 删除单条待办
@@ -148,7 +164,7 @@ const TodoList = () => {
   } else if (filter === 'done') {
     showItems = items.filter(t => t.thing.includes(keyword) && t.done === true);
   }
-
+  showItems.sort((a,b)=>Number(b.important)-Number(a.important));
   return (
     <div className='min-h-screen bg-gray-100 p-4 max-w-md mx-auto'>
       <div className='flex justify-between items-center mb-3 text-sm text-gray-600'>
@@ -197,6 +213,7 @@ const TodoList = () => {
             onToggle={() => handleToggle(item)}
             onDelete={() => handleDelete(item.id)}
             onEdit={text => handleEdit(item.id, text)}
+            onImportant={()=>handleImportant(item)}
           />
         ))}
       </ul>
