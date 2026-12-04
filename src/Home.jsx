@@ -38,6 +38,22 @@ const TodoList = () => {
       }
     };
     fetchTodos();
+
+    const channel =supabase
+    .channel('todos-changes')
+    .on(
+      'postgres_changes',
+      {event:'*',schema:'public',table :'todos'},
+      ()=>{
+        fetchTodos();
+      }
+    )
+    .subscribe();
+
+    return ()=>{
+      supabase.removeChannel(channel);
+    };
+
   }, [session]);
 
   // 2. 更新浏览器标签页的未完成数量
