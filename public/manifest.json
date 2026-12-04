@@ -1,0 +1,16 @@
+{
+    "name":"my todo",
+    "short_name":"todo",
+    "start_url":"/",
+    "display":"standalone",
+    "background_color":"#f3f4f6",
+    "theme_color":"#f3f4f6",
+    "icons":[
+        {
+            "src":"/icon.png",
+            "sizes":"512x512",
+            "type":"image/png"
+        }
+    ]
+
+}
