@@ -14,7 +14,7 @@ const TodoItems = props => {
           </button>
           {canEdit?(
             <input className='flex-1 border border-blue-400 rounded px-2 py-1 text-sm outline-none' value={text} onChange={e=>setText(e.target.value)}/>):(
-              <span className='text-sm'>
+              <span className={`text-sm ${props.item.done?'line-through text-gray-400':'text-gray-800'}`}>
                 {props.item.thing}
               </span>
           )}

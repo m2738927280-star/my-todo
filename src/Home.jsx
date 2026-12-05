@@ -165,11 +165,26 @@ const TodoList = () => {
     showItems = items.filter(t => t.thing.includes(keyword) && t.done === true);
   }
   showItems.sort((a,b)=>Number(b.important)-Number(a.important));
+  const totalCount=items.length;
+  const doneCount=items.filter(t=>t.done).length;
+  const progress=totalCount===0?0:Math.round((doneCount/totalCount)*100);
+
   return (
     <div className='min-h-screen bg-gray-100 p-4 max-w-md mx-auto'>
       <div className='flex justify-between items-center mb-3 text-sm text-gray-600'>
         <span>{session.user.email.replace('@todo.com','')}</span>
         <button onClick={()=>supabase.auth.signOut()} className='text-red-500 hover:underline'>退出登录</button>
+      </div>
+
+      <div className='bg-white p-3 rounded-xl shadow-sm mb-3'>
+        <div className='flex justify-between text-xs text-gray-500 mb-1.5'>
+          <span>完成进度：{doneCount}/{totalCount}</span>
+          <span className='font-medium text-green-600'>{progress}%</span>
+        </div>
+        
+        <div className='w-full bg-gray-200 rounded-full h-2 overflow-hidden'>
+          <div className='bg-green-500 h-2 rounded-full transition-all duration-300' style={{width:`${progress}%`}} /> 
+        </div>
       </div>
 
       <input
@@ -218,24 +233,34 @@ const TodoList = () => {
         ))}
       </ul>
 
-      <button
-        onClick={handleClearFinished}
-        disabled={items.length === 0}
-      >
-        clear all finished items.
-      </button>
+      <div className='flex gap-2 mt-4'>
+        <button onClick={handleClearFinished} disabled={doneCount===0} className='flex-1 py-2 rounded-lg text-xs font-medium bg-red-50 text-red-500 border border-red-200 disabled:opacity-40'>
+          clear finished items
+        </button>
 
-      {items.length === 0 ? (
-        <button disabled>no items available so button disabled</button>
-      ) : items.every(t => t.done === true) ? (
-        <button onClick={() => handleToggleAll(false)}>
-          redo all items
-        </button>
-      ) : (
-        <button onClick={() => handleToggleAll(true)}>
-          finished all items
-        </button>
-      )}
+        {totalCount===0?(
+          <button
+          disabled
+          className='flex-1 py-2 rounded-lg text-xs font-medium bg-gray-200 text-gray-400'
+          >
+            no todo
+          </button>
+        ):items.every(t=>t.done===true)?(
+          <button
+            onClick={()=>handleToggleAll(false)}
+            className='flex-1 py-2 rounded-lg text-xs font-medium bg-gray-200 text-gray-700'         
+          >
+             mark all as undo
+          </button>
+        ):(
+          <button 
+          onClick={()=>handleToggleAll(true)} 
+          className='flex-1 py-2 rounded-lg text-xs font-medium bg-green-500 text-white'>
+            mark all as done
+          </button>
+          )
+        }
+      </div>
     </div>
   );
 };
