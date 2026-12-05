@@ -10,12 +10,40 @@ const TodoList = () => {
   const [keyword, setKeyword] = useState('');
   const [filter, setFilter] = useState('all');
   const [deletedItem,setDeletedItem]=useState(null);
+  const [countdown,setCountdown]=useState(5);
+  const [focusItem,setFocusItem]=useState(null);
+  const [timeLeft,setTimeLeft]=useState(10);
+  const [isRunning,setIsRunning]=useState(false);
+  const [dragId,setDragId]=useState(null);
+
+  const startFocus=item=>{
+    setFocusItem(item);
+    setTimeLeft(10);
+    setIsRunning(true);
+  };
+
+  useEffect(()=>{
+    if(!isRunning)return;
+    if(timeLeft<=0){
+      setIsRunning(false);
+      if(focusItem&&!focusItem.done){
+        handleToggle(focusItem);
+      }
+      return;
+    }
+    const timer=setTimeout(()=>setTimeLeft(t=>t-1),1000);
+    return ()=>clearTimeout(timer);
+  },[isRunning,timeLeft]);
 
   useEffect(()=>{
     if(!deletedItem)return;
-    const timer=setTimeout(()=>setDeletedItem(null),5000);
+    if(countdown<=0){
+      setDeletedItem(null);
+      return;
+    }
+    const timer=setTimeout(()=>setCountdown(c=>c-1),1000);
     return ()=>clearTimeout(timer);
-  },[deletedItem]);
+  },[deletedItem,countdown]);
 
   useEffect(()=>{
     supabase.auth.getSession().then(({data:{session}})=>{setSession(session);});
@@ -33,6 +61,7 @@ const TodoList = () => {
       const { data, error } = await supabase
         .from('todos')
         .select('*')
+        .order('sort_order',{ascending:true})
         .order('id', { ascending: true });
 
       if (!error && data) {
@@ -42,7 +71,8 @@ const TodoList = () => {
           thing:row.text,
           done:row.completed,
           important:row.important,
-          dueDate:row.due_date
+          dueDate:row.due_date,
+          imageUrl:row.image_url,sortOrder:row.sort_order
         })));
       }
     };
@@ -76,15 +106,32 @@ const TodoList = () => {
   }
 
   // 3. 添加一条待办到云端
-  const handleAdd = async (thing,dueDate) => {
+  const handleAdd = async (thing,dueDate,file) => {
+    let imageUrl=null;
+    if(file){
+      const ext=file.name.split('.').pop();
+      const fileName=`${Date.now()}.${ext}`;
+
+      const {error:uploadError}=await supabase.storage
+      .from('todo-images')
+      .upload(fileName,file);
+
+      if(!uploadError){
+        const {data:urlData}=supabase.storage
+          .from('todo-images')
+          .getPublicUrl(fileName);
+        imageUrl=urlData.publicUrl;
+      }      
+    }
+  
     const { data, error } = await supabase
       .from('todos')
       .insert([{ 
         text: thing, 
         completed: false,
         important:false,
-        due_date:dueDate||null
-      }])
+        due_date:dueDate||null,
+        image_url:imageUrl,sort_order:items.length}])
       .select();
 
     if (!error && data) {
@@ -94,7 +141,8 @@ const TodoList = () => {
         thing: newRow.text, 
         done: newRow.completed,
         important:newRow.important,
-        dueDate:newRow.due_date 
+        dueDate:newRow.due_date,
+        imageUrl:newRow.image_url 
       }]);
     }
   };
@@ -134,6 +182,7 @@ const TodoList = () => {
     if (!error) {
       setItems(items.filter(t => t.id !== id));
       setDeletedItem(target);
+      setCountdown(5);
     }
   };
 
@@ -199,6 +248,29 @@ const TodoList = () => {
     }
   };
 
+  //松手换位置函数
+  const handleDrop=async(targetId)=>{
+    if(!dragId||dragId===targetId)return;
+    const newItems=[...items];
+    const fromIndex=newItems.findIndex(t=>t.id===dragId);
+    const toIndex=newItems.findIndex(t=>t.id===targetId);
+    if(fromIndex===-1||toIndex===-1)return;
+
+    const [moved]=newItems.splice(fromIndex,1);
+    newItems.splice(toIndex,0,moved);
+
+    const updated=newItems.map((item,index)=>({...item,sortOrder:index}));
+    setItems(updated);
+    setDragId(null);
+
+    for(const item of updated){
+      await supabase
+        .from('todos')
+        .update({sort_order:item.sortOrder})
+        .eq('id',item.id);
+    }
+  };
+
   let showItems;
   if (filter === 'all') {
     showItems = items.filter(t => t.thing.includes(keyword));
@@ -211,6 +283,8 @@ const TodoList = () => {
   const totalCount=items.length;
   const doneCount=items.filter(t=>t.done).length;
   const progress=totalCount===0?0:Math.round((doneCount/totalCount)*100);
+  const mins=String(Math.floor(timeLeft/60)).padStart(2,'0');
+  const secs=String(timeLeft%60).padStart(2,'0');
 
   return (
     <div className='min-h-screen bg-gray-100 p-4 max-w-md mx-auto'>
@@ -264,14 +338,18 @@ const TodoList = () => {
       <Add onAdd={handleAdd} />
 
       <ul>
-        {showItems.map(item => (
+        {showItems.map((item,index) => (
           <TodoItems
             key={item.id}
+            index={index+1}
             item={item}
             onToggle={() => handleToggle(item)}
             onDelete={() => handleDelete(item.id)}
             onEdit={text => handleEdit(item.id, text)}
             onImportant={()=>handleImportant(item)}
+            onFocus={()=>startFocus(item)}
+            onDragStart={()=>setDragId(item.id)}
+            onDrop={()=>handleDrop(item.id)}
           />
         ))}
       </ul>
@@ -305,16 +383,51 @@ const TodoList = () => {
         }
       </div>
       {deletedItem&&(
-        <div className='fixed bottom-5 left-1/2 -translate-x-1/2 bg-gray-800 text-white px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-4 text-sm z-567'>
-          <span>deleted:{deletedItem.thing}</span>
+        <div className='fixed bottom-5 left-1/2 -translate-x-1/2 bg-gray-800 text-white px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-4 text-sm z-[567]'>
+          <span>will delete {deletedItem.thing}</span>
           <button 
           onClick={handleUndoDelete} 
           className='text-yellow-400 font-medium hover:underline shrink-0'>
-            undo
+            undelete({countdown}s)
           </button>
         </div>
       )}
 
+      {focusItem&&(
+        <div className='fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4'>
+          <div className='bg-white rounded-2xl p-6 w-full max-w-xs text-center shadow-xl'>
+            <div className='text-sm text-gray-500 mb-1'>正在专注</div>
+            <div className='font-medium text-gray-800 mb-4 truncate'>{focusItem.thing}</div>
+            <div className='text-5xl font-bold text-red-500 mb-2 font-mono'>
+              {mins}:{secs}
+            </div>
+            {timeLeft===0&&(
+              <div className='text-xs text-green-600 font-medium mb-4'>
+                时间到！已自动标为完成
+              </div>
+            )}
+
+            <div className='flex gap-2 justify-center mt-4'>
+              {timeLeft>0&&(
+                <button 
+                  onClick={()=>setIsRunning(!isRunning)}
+                  className='flex-1 py-2 rounded-lg text-sm bg-red-500 text-white font-medium'>
+                    {isRunning?'pause':'continue'}
+                </button>
+              )}
+              <button 
+                onClick={()=>{
+                setIsRunning(false);
+                setFocusItem(null);
+                }}
+                className='flex-1 py-2 rounded-lg text-sm bg-gray-100 text-gray-700'
+              >
+                close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
