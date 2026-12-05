@@ -9,6 +9,13 @@ const TodoList = () => {
   const [items, setItems] = useState([]);
   const [keyword, setKeyword] = useState('');
   const [filter, setFilter] = useState('all');
+  const [deletedItem,setDeletedItem]=useState(null);
+
+  useEffect(()=>{
+    if(!deletedItem)return;
+    const timer=setTimeout(()=>setDeletedItem(null),5000);
+    return ()=>clearTimeout(timer);
+  },[deletedItem]);
 
   useEffect(()=>{
     supabase.auth.getSession().then(({data:{session}})=>{setSession(session);});
@@ -118,6 +125,7 @@ const TodoList = () => {
 
   // 5. 删除单条待办
   const handleDelete = async (id) => {
+    const target =items.find(t=>t.id===id);
     const { error } = await supabase
       .from('todos')
       .delete()
@@ -125,6 +133,33 @@ const TodoList = () => {
 
     if (!error) {
       setItems(items.filter(t => t.id !== id));
+      setDeletedItem(target);
+    }
+  };
+
+  //撤销delete
+  const handleUndoDelete=async()=>{
+    if(!deletedItem)return;
+    const {data,error}=await supabase
+    .from('todos')
+    .insert([{
+      text:deletedItem.thing,
+      completed:deletedItem.done,
+      important:deletedItem.important,
+      due_date:deletedItem.dueDate||null
+    }])
+    .select();
+
+    if(!error&&data){
+      const newRow=data[0];
+      setItems([...items,{
+        id:newRow.id,
+        thing:newRow.text,
+        done:newRow.completed,
+        important:newRow.important,
+        dueDate:newRow.due_date
+      }]);
+      setDeletedItem(null);
     }
   };
 
@@ -269,6 +304,17 @@ const TodoList = () => {
           )
         }
       </div>
+      {deletedItem&&(
+        <div className='fixed bottom-5 left-1/2 -translate-x-1/2 bg-gray-800 text-white px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-4 text-sm z-567'>
+          <span>deleted:{deletedItem.thing}</span>
+          <button 
+          onClick={handleUndoDelete} 
+          className='text-yellow-400 font-medium hover:underline shrink-0'>
+            undo
+          </button>
+        </div>
+      )}
+
     </div>
   );
 };
