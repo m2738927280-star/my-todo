@@ -3,6 +3,8 @@ import { useState } from 'react';
 const TodoItems = props => {
   const [canEdit, setCanEdit] = useState(false);
   const [text, setText] = useState(props.item.thing);
+  const today=new Date().toLocaleDateString('en-CA');
+  const isOverdue=!props.item.done&&props.item.dueDate&&props.item.dueDate<today;
 
   return (
     <li className={`p-3 rounded-xl shadow-sm mb-3 list-none ${props.item.important?'bg-yellow-50 border border-yellow-300':'bg-white'}`}>
@@ -21,7 +23,11 @@ const TodoItems = props => {
         </div>
         <span className='bg-gray-100 text-gray-500 text-xs px-2 py-0.5 rounded-full shrink-0'>{props.item.done?'done':'undo'}</span>
       </div>
-  
+      {props.item.dueDate&&(
+        <div className={`text-xs mb-2 ml-6 ${isOverdue?'text-red-500 font-medium':'text-gray-400'}`}>
+          📅{props.item.dueDate}{isOverdue?'已过期':''}
+        </div>
+      )}
 
       <div className='flex gap-2 justify-end text-xs'>
       <button className='bg-green-50 text-green-600 px-2.5 py-1 rounded-md' onClick={props.onToggle}>{props.item.done ? 'mark as undo' : 'mark as done'}</button>

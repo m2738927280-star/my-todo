@@ -34,7 +34,8 @@ const TodoList = () => {
           id:row.id,
           thing:row.text,
           done:row.completed,
-          important:row.important
+          important:row.important,
+          dueDate:row.due_date
         })));
       }
     };
@@ -68,10 +69,15 @@ const TodoList = () => {
   }
 
   // 3. 添加一条待办到云端
-  const handleAdd = async (thing) => {
+  const handleAdd = async (thing,dueDate) => {
     const { data, error } = await supabase
       .from('todos')
-      .insert([{ text: thing, completed: false,important:false }])
+      .insert([{ 
+        text: thing, 
+        completed: false,
+        important:false,
+        due_date:dueDate||null
+      }])
       .select();
 
     if (!error && data) {
@@ -80,7 +86,9 @@ const TodoList = () => {
         id: newRow.id,
         thing: newRow.text, 
         done: newRow.completed,
-        important:newRow.import }]);
+        important:newRow.important,
+        dueDate:newRow.due_date 
+      }]);
     }
   };
 
