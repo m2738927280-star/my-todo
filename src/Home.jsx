@@ -3,6 +3,7 @@ import Add from './Add';
 import TodoItems from './TodoItems';
 import Auth from './Auth';
 import { supabase } from './supabase';
+import { splitTaskWithAI } from './ai';
 
 const TodoList = () => {
   const [session,setSession]=useState(null);
@@ -15,6 +16,8 @@ const TodoList = () => {
   const [timeLeft,setTimeLeft]=useState(10);
   const [isRunning,setIsRunning]=useState(false);
   const [dragId,setDragId]=useState(null);
+  const [aiGoal,setAiGoal]=useState('');
+  const [aiLoading,setAiLoading]=useState(false);
 
   const startFocus=item=>{
     setFocusItem(item);
@@ -186,7 +189,7 @@ const TodoList = () => {
     }
   };
 
-  //撤销delete
+  //6.撤销delete
   const handleUndoDelete=async()=>{
     if(!deletedItem)return;
     const {data,error}=await supabase
@@ -212,7 +215,7 @@ const TodoList = () => {
     }
   };
 
-  // 6. 修改待办文字
+  // 7. 修改待办文字
   const handleEdit = async (id, text) => {
     const { error } = await supabase
       .from('todos')
@@ -224,7 +227,7 @@ const TodoList = () => {
     }
   };
 
-  // 7. 清空所有已完成
+  // 8. 清空所有已完成
   const handleClearFinished = async () => {
     const { error } = await supabase
       .from('todos')
@@ -236,7 +239,7 @@ const TodoList = () => {
     }
   };
 
-  // 8. 全部标为完成 / 全部重做
+  // 9. 全部标为完成/重做
   const handleToggleAll = async (targetDone) => {
     const { error } = await supabase
       .from('todos')
@@ -248,7 +251,7 @@ const TodoList = () => {
     }
   };
 
-  //松手换位置函数
+  //10.松手换位置函数
   const handleDrop=async(targetId)=>{
     if(!dragId||dragId===targetId)return;
     const newItems=[...items];
@@ -268,6 +271,45 @@ const TodoList = () => {
         .from('todos')
         .update({sort_order:item.sortOrder})
         .eq('id',item.id);
+    }
+  };
+
+  //11. AI任务拆解
+  const handleAiSplit=async()=>{
+    if(!aiGoal.trim()||aiLoading)return;
+    setAiLoading(true);
+    try{
+      const steps=await splitTaskWithAI(aiGoal.trim());
+      const rowsToInsert=steps.map((step,i)=>({
+        text:step,
+        completed:false,
+        sort_order:items.length+i
+      }));
+
+    const {data,error}=await supabase
+      .from('todos')
+      .insert(rowsToInsert)
+      .select();
+
+    if(!error&&data){
+      const newItems=data.map(row=>({
+        id:row.id,
+        thing:row.text,
+        done:row.completed,
+        important:row.important,
+        dueDate:row.due_date,
+        imageUrl:row.image_url,
+        sortOrder:row.sort_order
+      }));
+      setItems([...items,...newItems]);
+      setAiGoal('');
+    }
+  }
+    catch(err){
+      alert('AI拆解出错了：'+err.message);
+    }
+    finally{
+      setAiLoading(false);
     }
   };
 
@@ -333,6 +375,29 @@ const TodoList = () => {
         >
           done
         </button>
+      </div>
+
+      <div className='bg-purple-50 border border-purple-200 rounded-xl p-3 mb-4'>
+        <div className='text-xs font-medium text-purple-700 mb-2'>
+          AI任务拆解助手
+        </div>
+        <div className='flex gap-2'>
+          <input 
+            className='flex-1 bg-white border border-purple-200 rounded-lg px-3 py-1 text-sm outline-none focus:border-purple-500' 
+            value={aiGoal} 
+            onChange={e=>setAiGoal(e.target.value)} placeholder='输入目标，如：一个月后考过英语...' 
+            onKeyDown={e=>{
+              if(e.key==='Enter') handleAiSplit();}}
+          />
+
+          <button 
+            onClick={handleAiSplit} 
+            disabled={aiLoading} 
+            className='bg-purple-600 text-white px-3 py-1.5 rounded-lg text-sm shrink-0 disabled:opacity-50'
+          >
+            {aiLoading?'拆解中...':'AI拆解'}
+          </button>
+        </div>
       </div>
 
       <Add onAdd={handleAdd} />
