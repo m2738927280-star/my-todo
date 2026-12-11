@@ -18,7 +18,7 @@ export default async function handler(req,res){
         2、必须严格只返回一个JSON字符串数组，不要包含任何其他文字、序号或代码块标记。示例格式：["第一部内容","第二部内容","第三部内容"]
         用户目标是: ${goal}`;
 
-        const response =await fetch('http://api.groq.com/openai/v1/chat/completions',{
+        const response =await fetch('https://api.groq.com/openai/v1/chat/completions',{
             method:'POST',
             headers:{
                 'Content-Type':'application/json',
